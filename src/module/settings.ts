@@ -191,7 +191,14 @@ const registerSettings = () => {
     config: true,
     requiresReload: true,
   });
-
+  game.settings.register(game.system.id, "groupAbilities", {
+    name: "OSE.Setting.GroupAbilities",
+    hint: "OSE.Setting.GroupAbilitiesHint",
+    default: true,
+    scope: "client",
+    type: Boolean,
+    config: true,
+  });
   game.settings.register(game.system.id, "promptAddClassAbilities", {
     name: "OSE.Setting.PromptAddClassAbilities",
     hint: "OSE.Setting.PromptAddClassAbilitiesHint",
@@ -217,6 +224,12 @@ const registerSettings = () => {
     config: false,
   });
   game.settings.register(game.system.id, "spellSlotsRepaired", {
+    default: false,
+    scope: "world",
+    type: Boolean,
+    config: false,
+  });
+  game.settings.register(game.system.id, "welcomeShown", {
     default: false,
     scope: "world",
     type: Boolean,
@@ -251,6 +264,8 @@ declare global {
       "ose.hasPromptedDefaultOSETokenRing": boolean;
       "ose.multipleClasses": boolean;
       "ose.advancedHitDice": boolean;
+      "ose.groupAbilities": boolean;
+      "ose.welcomeShown": boolean;
       "ose.promptAddClassAbilities": boolean;
       "ose.effectsTab": boolean;
       "ose.enableClassItems": boolean;

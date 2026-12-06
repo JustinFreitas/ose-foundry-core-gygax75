@@ -1,4 +1,4 @@
-import { isAbilityOwned } from "../classes/abilities";
+import { isAbilityOwned, isGrantable } from "../classes/abilities";
 import { statChanges } from "../classes/changes";
 import { abilitiesGrantedBy } from "../classes/granted";
 import { advancedHitDiceOn, applyAdvancedHd } from "../classes/hit-dice";
@@ -13,6 +13,7 @@ import {
   splitXp,
   startingProgress,
 } from "../classes/progression";
+import { casterLevelOf, monsterCasterLevel } from "../classes/spells";
 import { tableRowValues } from "../classes/tables";
 import OSE from "../config";
 import skipRollDialogCheck from "../helpers-behaviour";
@@ -288,6 +289,22 @@ export default class OseActor extends Actor {
   applyActiveEffects(phase) {
     if (phase !== "final") this.system.prepareTables?.();
     return super.applyActiveEffects(phase);
+  }
+
+  // The level a spell is cast at (used by @casterLevel in spell formulas).
+  casterLevel(spell) {
+    const { system } = this;
+    // Prepared monster spells drop extra keys, so read the source.
+    if (this.type === "monster")
+      return monsterCasterLevel(this._source.system.spells?.casterLevel, system.hp?.hd ?? "");
+    const classes = (system.classes ?? []).map((c) => ({ id: c.id, level: c.system.level }));
+    return casterLevelOf(
+      classes,
+      system.spellPools ?? [],
+      system.spellAssignment ?? {},
+      spell.id,
+      system.details?.level || 0,
+    );
   }
 
   // Class table values for formulas, e.g. @classTables.thief.skills.hs.
@@ -608,7 +625,7 @@ export default class OseActor extends Actor {
   async offerAbilities(item, level, { upTo = false, confirm = true } = {}) {
     if (confirm && !game.settings.get(game.system.id, "promptAddClassAbilities")) return;
     const owned = this.items
-      .filter((i) => i.type === "ability")
+      .filter((i) => isGrantable(i.type))
       .map((i) => ({
         name: i.name,
         requirements: i.system.requirements ?? "",
@@ -658,7 +675,7 @@ export default class OseActor extends Actor {
       if (doc) links.push({ uuid, name: doc.name, requirements: doc.system?.requirements ?? "" });
     }
     const owned = this.items
-      .filter((i) => i.type === "ability")
+      .filter((i) => isGrantable(i.type))
       .map((i) => ({
         id: i.id,
         name: i.name,

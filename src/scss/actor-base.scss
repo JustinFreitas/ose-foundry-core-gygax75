@@ -138,6 +138,16 @@
         bottom: -2px;
         left: 12px;
       }
+      .title-control {
+        position: absolute;
+        right: 6px;
+        top: 0;
+        font-size: 10px;
+        visibility: hidden;
+      }
+      &:hover .title-control {
+        visibility: visible;
+      }
       &.notify {
         input {
           font-weight: bold;
@@ -483,9 +493,24 @@
       &.spells {
         .item-category-title {
           line-height: 1rem;
+          align-items: center;
+          .field-long {
+            align-items: center;
+            input {
+              border-bottom: none;
+              margin: 0;
+              height: 1rem;
+            }
+            input:only-child {
+              flex: 1;
+            }
+          }
+          .caster-level-label {
+            flex: 0 0 auto;
+          }
         }
         .item-controls {
-          flex: 0 0 2.7rem;
+          flex: 0 0 3.2rem;
         }
       }
       &.effects,
@@ -559,6 +584,13 @@
       opacity: 0.35;
       cursor: help;
     }
+  }
+  .item-category-title .effect-source,
+  .item-header .effect-source {
+    flex: 0 0 8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 

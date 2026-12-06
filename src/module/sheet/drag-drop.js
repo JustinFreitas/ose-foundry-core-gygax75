@@ -1,6 +1,7 @@
 /**
  * @file Shared drag-and-drop handlers used by actor sheets.
  */
+import { abilityOwner, grantFor, groupedAbility, groupKey, groupOwners, NO_GROUP } from "../classes/ability-groups";
 import { rollsStartingHp } from "../classes/levels";
 import OSE from "../config";
 import { removeItemFromActor } from "./inventory-actions";
@@ -150,6 +151,14 @@ export const onDropItem = async (sheet, event, item) => {
   if (isOwned && resolvedItem.type === "spell" && pool && pool !== resolvedItem.system.castAs) {
     return resolvedItem.update({ "system.castAs": pool });
   }
+  const group = event?.target?.closest?.("[data-ability-group]")?.dataset.abilityGroup;
+  if (group && resolvedItem.type === "ability") {
+    const scope = game.system.id;
+    if (!isOwned && group !== NO_GROUP)
+      foundry.utils.setProperty(itemData, `flags.${scope}.grantedBy`, grantFor(group));
+    const owner = isOwned && abilityOwner(groupedAbility(resolvedItem, scope), groupOwners(sheet.actor));
+    if (isOwned && group !== groupKey(owner)) return resolvedItem.setFlag(scope, "grantedBy", grantFor(group));
+  }
 
   // Dragging owned item/container onto itself
   if (isOwned && (itemId === targetId || (targetContainer && itemId === targetContainer.id))) return;
@@ -213,7 +222,8 @@ export const onDropItem = async (sheet, event, item) => {
   }
 
   if (!isOwned) {
-    const result = await onDropItemCreate(sheet, [resolvedItem]);
+    const dropPayload = resolvedItem.type === "ability" ? itemData : resolvedItem;
+    const result = await onDropItemCreate(sheet, [dropPayload]);
     await removeFromSourceActor();
     return result;
   }

@@ -2,7 +2,7 @@
  * @file The data model for Actors of type Character.
  */
 import { deriveTables } from "../classes/actor-tables";
-import { deriveFromClasses, summariseClasses } from "../classes/derive";
+import { characterTitle, deriveFromClasses, summariseClasses } from "../classes/derive";
 import { clampRaceModifier, readChanges } from "../classes/effects";
 import { advancedHitDiceOn } from "../classes/hit-dice";
 import { primeReqBonus, SAVE_KEYS, scoreValues } from "../classes/progression";
@@ -52,12 +52,11 @@ export default class OseDataModelCharacter extends foundry.abstract.TypeDataMode
         ...this.details,
         level: summary.level,
         class: summary.className,
-        title:
-          this.details.title ||
-          classes
-            .map((c) => c.system.title)
-            .filter(Boolean)
-            .join(" / "),
+        title: characterTitle(
+          this.details.title,
+          classes.map((c) => c.system.title),
+          this.parent?.flags?.[game.system.id]?.classTitles !== false,
+        ),
         xp: { ...this.details.xp, value: summary.xp, next: summary.xpNext ?? summary.xp },
       };
     }
@@ -171,6 +170,7 @@ export default class OseDataModelCharacter extends foundry.abstract.TypeDataMode
   // Each casting class has its own slots. Spells get allocated separately.
   #prepareSpellPools() {
     this.spellPools = [];
+    this.spellAssignment = {};
     this.unallocatedSpells = [];
     if (!this.#classItemsEnabled) return;
     const { classes } = this;
@@ -213,6 +213,7 @@ export default class OseDataModelCharacter extends foundry.abstract.TypeDataMode
         p.slots,
       ),
     }));
+    this.spellAssignment = assignment;
     this.unallocatedSpells = spells.filter((s) => other.includes(s.id));
     this.otherSpellLevels = byLevel(this.unallocatedSpells);
   }
@@ -257,6 +258,7 @@ export default class OseDataModelCharacter extends foundry.abstract.TypeDataMode
         id: w.id,
         name: w.name,
         tags: (w.system.tags ?? []).map((t) => t.value),
+        granted: !!w.getFlag(game.system.id, "grantedBy"),
       })),
       // Requirements are checked against the rolled scores, before race or class adjustments.
       scores: Object.fromEntries(

@@ -7,7 +7,7 @@ import { clampRaceModifier, readChanges } from "../classes/effects";
 import { advancedHitDiceOn } from "../classes/hit-dice";
 import { primeReqBonus, SAVE_KEYS, scoreValues } from "../classes/progression";
 import { totalRaceSaveBonus } from "../classes/race-saves";
-import { buildSpellPools } from "../classes/spells";
+import { buildSpellPools, classSpellLevels, spellLevels } from "../classes/spells";
 import { computeWarnings, contextKey } from "../classes/warnings";
 import OseDataModelCharacterAC from "./data-model-classes/data-model-character-ac";
 import OseDataModelCharacterEncumbrance from "./data-model-classes/data-model-character-encumbrance";
@@ -42,10 +42,13 @@ export default class OseDataModelCharacter extends foundry.abstract.TypeDataMode
       this.movement = { ...this.movement, base: OseDataModelCharacterMove.baseMoveRate };
     }
     this.derivedFromClasses = false;
+    this.classSpellSlots = {};
     if (!this.#classItemsEnabled) {
       return;
     }
     const { classes } = this;
+    // Spell levels the character's classes go up to (minimum of 6).
+    this.spellSlotLevels = spellLevels(Math.max(6, ...classes.map((c) => classSpellLevels(c.system).length)));
     const summary = summariseClasses(classes);
     if (summary) {
       this.details = {
@@ -65,8 +68,9 @@ export default class OseDataModelCharacter extends foundry.abstract.TypeDataMode
     this.derivedFromClasses = true;
     for (const [key, value] of Object.entries(derived.saves)) this.saves[key].value = value;
     this.thac0 = { ...this.thac0, value: derived.thac0, bba: derived.bba };
-    for (const lvl of ["1", "2", "3", "4", "5", "6", "7", "8", "9"]) {
-      this.spells[lvl] = { ...(this.spells[lvl] ?? {}), max: derived.spellSlots[lvl] ?? 0 };
+    for (const lvl of this.spellSlotLevels) {
+      this.classSpellSlots[lvl] = derived.spellSlots[lvl] ?? 0;
+      this.spells[lvl] = { ...(this.spells[lvl] ?? {}), max: this.classSpellSlots[lvl] };
     }
     if (Object.values(derived.spellSlots).some((n) => n > 0)) this.spells.enabled = true;
     this.hp.hd = derived.hd;
@@ -172,11 +176,12 @@ export default class OseDataModelCharacter extends foundry.abstract.TypeDataMode
     this.spellPools = [];
     this.spellAssignment = {};
     this.unallocatedSpells = [];
+    this.misassignedSpells = [];
     if (!this.#classItemsEnabled) return;
     const { classes } = this;
     if (!classes.length) return;
     const spells = this.spellList;
-    const { pools, assignment, other } = buildSpellPools(
+    const { pools, assignment, other, fallbacks } = buildSpellPools(
       classes.map((c) => ({
         id: c.id,
         name: c.name,
@@ -192,6 +197,10 @@ export default class OseDataModelCharacter extends foundry.abstract.TypeDataMode
         castAs: s.system.castAs,
         cast: s.system.cast,
       })),
+      // What effects added on top of the class tables.
+      Object.fromEntries(
+        Object.entries(this.classSpellSlots ?? {}).map(([lvl, n]) => [lvl, (this.spells.slots[lvl]?.max ?? 0) - n]),
+      ),
     );
     const byLevel = (list, slots = {}) => {
       const levels = new Set([...Object.keys(slots), ...list.map((s) => String(s.system.lvl))]);
@@ -216,6 +225,11 @@ export default class OseDataModelCharacter extends foundry.abstract.TypeDataMode
     this.spellAssignment = assignment;
     this.unallocatedSpells = spells.filter((s) => other.includes(s.id));
     this.otherSpellLevels = byLevel(this.unallocatedSpells);
+    this.misassignedSpells = fallbacks.map((f) => ({
+      id: f.id,
+      name: spells.find((s) => s.id === f.id)?.name ?? f.id,
+      pool: f.pool,
+    }));
   }
 
   #prepareWarnings() {
@@ -265,6 +279,7 @@ export default class OseDataModelCharacter extends foundry.abstract.TypeDataMode
         Object.entries(this.parent._source.system.scores ?? {}).map(([k, v]) => [k, v?.value]),
       ),
       unallocatedSpells: (this.unallocatedSpells ?? []).map((s) => ({ id: s.id, name: s.name })),
+      misassignedSpells: (this.misassignedSpells ?? []).map((s) => ({ id: s.id, name: s.name, pool: s.pool })),
       abilities: getItemsOfActorOfType(this.parent, "ability").map((a) => ({
         id: a.id,
         name: a.name,

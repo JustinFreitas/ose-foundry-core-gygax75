@@ -13,7 +13,7 @@ import {
   splitXp,
   startingProgress,
 } from "../classes/progression";
-import { casterLevelOf, monsterCasterLevel } from "../classes/spells";
+import { casterLevelOf, monsterCasterLevel, spellLevels } from "../classes/spells";
 import { tableRowValues } from "../classes/tables";
 import OSE from "../config";
 import skipRollDialogCheck from "../helpers-behaviour";
@@ -543,7 +543,9 @@ export default class OseActor extends Actor {
       hp: (hp.max ?? 0) + (hp.fraction ?? 0),
       thac0: thac0.value ?? 0,
       saves: Object.fromEntries(SAVE_KEYS.map((k) => [k, saves[k]?.value ?? 0])),
-      spells: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => [l, spells?.slots?.[l]?.max ?? 0])),
+      spells: Object.fromEntries(
+        (this.system.spellSlotLevels ?? spellLevels(9)).map((l) => [l, spells?.slots?.[l]?.max ?? 0]),
+      ),
     };
   }
 
@@ -567,13 +569,16 @@ export default class OseActor extends Actor {
       thac0: i18n.localize("OSE.Thac0"),
       ...Object.fromEntries(SAVE_KEYS.map((k) => [`saves.${k}`, i18n.localize(`OSE.saves.${k}.long`)])),
       ...Object.fromEntries(
-        [1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => [`spells.${l}`, i18n.format(key("SpellSlots"), { level: l })]),
+        (this.system.spellSlotLevels ?? spellLevels(9)).map((l) => [
+          `spells.${l}`,
+          i18n.format(key("SpellSlots"), { level: l }),
+        ]),
       ),
       hd: i18n.localize("OSE.HitDice"),
     };
     const show = (k, v) => (k === "hp" ? formatHp(v) : v);
     const changes = statChanges(before, this.classStats()).map((c) => ({
-      label: labels[c.key],
+      label: labels[c.key] ?? i18n.format(key("SpellSlots"), { level: c.key.replace("spells.", "") }),
       from: show(c.key, c.from),
       to: show(c.key, c.to),
     }));
@@ -797,6 +802,7 @@ export default class OseActor extends Actor {
     const rollParts = ["1d20"];
     const actorData = this.system;
     const actorType = this.type;
+    const bonus = Number(options.bonus) || 0;
 
     const data = {
       actor: this,
@@ -809,7 +815,22 @@ export default class OseActor extends Actor {
       details: game.i18n.format("OSE.roll.details.save", { save: label }),
     };
 
-    const rollMethod = actorType === "character" ? OseDice.RollSave : OseDice.Roll;
+    // Saves are met at or above the target, so a positive bonus lowers it.
+    data.roll.target = data.roll.type === "above" ? data.roll.target - bonus : data.roll.target + bonus;
+
+    let title = game.i18n.format("OSE.roll.save", { save: label });
+    if (options.magic) {
+      rollParts.push(`${data.roll.magic}`);
+      title += ` ${game.i18n.localize("OSE.saves.magic.short")} (${data.roll.magic})`;
+    }
+    if (options.poison) {
+      rollParts.push(`${data.roll.poison}`);
+      title += ` ${game.i18n.localize("OSE.saves.poison.short")} (${data.roll.poison})`;
+    }
+
+    // The dialog offered by RollSave adds the magic and poison modifiers itself, so it
+    // is only safe to use when those modifiers are not already in the roll value.
+    const rollMethod = actorType === "character" && !options.magic && !options.poison ? OseDice.RollSave : OseDice.Roll;
 
     // Roll and return
     return rollMethod({
@@ -819,7 +840,7 @@ export default class OseActor extends Actor {
       skipDialog: options.fastForward || skipRollDialogCheck(options.event),
       speaker: ChatMessage.getSpeaker({ actor: this }),
       flavor: game.i18n.format("OSE.roll.save", { save: label }),
-      title: game.i18n.format("OSE.roll.save", { save: label }),
+      title,
       chatMessage: options.chatMessage,
     });
   }
@@ -947,12 +968,13 @@ export default class OseActor extends Actor {
 
     const label = game.i18n.localize(`OSE.scores.${score}.long`);
     const rollParts = ["1d20"];
+    const bonus = Number(options.bonus) || 0;
 
     const data = {
       actor: this,
       roll: {
         type: "check",
-        target: actorData.scores[score].value,
+        target: actorData.scores[score].value + bonus,
       },
 
       details: game.i18n.format("OSE.roll.details.attribute", {

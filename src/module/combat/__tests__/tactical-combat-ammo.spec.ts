@@ -685,7 +685,7 @@ describe("Phase 3: Tactical Combat & Automated Ammunition", () => {
     });
 
     it("exposes spell slot Active Effect keys for levels 1 through 9", () => {
-      const keys = effectKeys("character").map((k) => k.key);
+      const keys = effectKeys("character", 9).map((k) => k.key);
       for (let lvl = 1; lvl <= 9; lvl++) {
         expect(keys).toContain(`system.spells.${lvl}.max`);
       }

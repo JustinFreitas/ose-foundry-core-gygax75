@@ -2,9 +2,11 @@
  * @file Minimal Foundry globals and mock documents for running unit/spec suites under Vitest.
  */
 import { beforeEach, vi } from "vitest";
+import en from "../src/lang/en.json";
 import { OSE } from "../src/module/config";
 
 type HookCallback = (...args: any[]) => any;
+const strings: Record<string, string> = en;
 
 interface FieldOptions {
   initial?: unknown;
@@ -492,7 +494,11 @@ Object.assign(globalThis, {
     actors: [] as any[],
     i18n: {
       localize: (key: string) => key,
-      format: (key: string, data?: any) => {
+      format: (key: string, data?: Record<string, unknown>) => {
+        if (strings[key]) {
+          const d = data ?? {};
+          return strings[key].replace(/\{(\w+)\}/g, (_match, name: string) => String(d[name] ?? ""));
+        }
         if (data) return `${key}: ${JSON.stringify(data)}`;
         return key;
       },

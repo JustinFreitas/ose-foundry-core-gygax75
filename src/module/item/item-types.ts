@@ -181,6 +181,7 @@ export interface ClassItemData {
   hitDie: string;
   advancedHitDie: string;
   spellList: string;
+  maxSpellLevel: number;
   languages: string[];
   titles: string[];
   levels: ClassLevelRow[];

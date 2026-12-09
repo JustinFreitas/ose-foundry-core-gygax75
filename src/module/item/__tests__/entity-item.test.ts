@@ -188,6 +188,16 @@ export default ({ describe, it, expect, after, beforeEach, assert }: QuenchMetho
       const result: Roll | undefined = await item.rollFormula();
       assert(result instanceof Roll);
     });
+    it("An invalid formula warns instead of rolling", async () => {
+      await ui.notifications?.clear();
+      const item: OseItem = await createWorldTestItem("spell");
+      await item.update({ system: { roll: "1d6 + (" } });
+      expect(await item.rollFormula()).is.undefined;
+      expect(getActiveNotifications().map((li) => li?.textContent ?? "")).to.satisfy((arr: string[]) =>
+        arr.some((s) => s.includes("1d6 + (")),
+      );
+      await ui.notifications?.clear();
+    });
   });
 
   describe("spendSpell()", () => {

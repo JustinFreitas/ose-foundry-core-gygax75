@@ -415,7 +415,7 @@ describe("Phase 1: Gygax '75 Auto Character Generation & Economy", () => {
 
       const rollData: any = { data: { roll: { bonus: 0, dmg: [] }, item: { system: { tags: [] } } } };
       const warning = await options.onConfirm("ammo-1", rollData);
-      expect(warning).toContain("OSE.error.noAmmoFound");
+      expect(warning).toMatch(/Out of ammo|OSE\.error\.noAmmoFound/);
       expect(rollData.data.roll.bonus).toBe(0);
       expect(rollData.data.roll.dmg).toEqual([]);
       expect(rollData.data.item.system.tags).toEqual([]);
@@ -428,7 +428,7 @@ describe("Phase 1: Gygax '75 Auto Character Generation & Economy", () => {
       emptyMagicArrows.system.quantity.value = 0;
 
       const raceWarning = await raceOptions.onConfirm("ammo-1", rollData);
-      expect(raceWarning).toContain("OSE.error.outOfAmmo");
+      expect(raceWarning).toMatch(/Out of ammo|OSE\.error\.outOfAmmo/);
       expect(rollData.data.roll.bonus).toBe(0);
       expect(rollData.data.roll.dmg).toEqual([]);
       expect(rollData.data.item.system.tags).toEqual([]);

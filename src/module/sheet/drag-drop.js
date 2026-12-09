@@ -50,20 +50,38 @@ export const onDragStartItem = (sheet, event) => {
   );
 };
 
-export const onDropFolder = async (sheet, _event, folder) => {
+// A folder drop keeps the target group for every entry, including pre-tagged compendium abilities.
+const tagDroppedAbility = (itemData, item, group) => {
+  if (!group || item.type !== "ability") return itemData;
+  const scope = game.system.id;
+  if (group === NO_GROUP) {
+    foundry.utils.setProperty(itemData, `flags.${scope}.groupOverride`, grantFor(NO_GROUP));
+  } else {
+    foundry.utils.setProperty(itemData, `flags.${scope}.grantedBy`, grantFor(group));
+    if (itemData.flags?.[scope]) delete itemData.flags[scope].groupOverride;
+  }
+  return itemData;
+};
+
+export const onDropFolder = async (sheet, event, folder) => {
   if (!folder || folder.type !== "Item") return;
 
-  let itemArray = [...(folder.contents || [])];
+  const itemArray = [...(folder.contents || [])];
   folder.getSubfolders?.(true)?.forEach((subfolder) => {
     itemArray.push(...(subfolder.contents || []));
   });
 
-  if (itemArray.length > 0 && itemArray.some((item) => item?.uuid?.includes?.("Compendium") || !item?.system)) {
-    itemArray = (
-      await Promise.all(itemArray.map((item) => (item?.uuid ? fromUuid(item.uuid) : Promise.resolve(item))))
-    ).filter(Boolean);
-  }
-  return onDropItemCreate(sheet, itemArray);
+  const group = event?.target?.closest?.("[data-ability-group]")?.dataset.abilityGroup;
+  const dropped = await Promise.all(
+    itemArray.map(async (entry) => {
+      const needsResolve = entry?.uuid?.includes?.("Compendium") || !entry?.system;
+      const item = needsResolve && entry?.uuid ? await fromUuid(entry.uuid) : entry;
+      if (!item) return null;
+      const itemData = typeof item.toObject === "function" ? item.toObject() : item;
+      return tagDroppedAbility(itemData, item, group);
+    }),
+  );
+  return onDropItemCreate(sheet, dropped.filter(Boolean));
 };
 
 /**
@@ -143,7 +161,9 @@ export const onDropItem = async (sheet, event, item) => {
 
   const itemData = typeof resolvedItem.toObject === "function" ? resolvedItem.toObject() : resolvedItem;
   const itemId = resolvedItem.id || resolvedItem._id;
-  const isOwned = Boolean(resolvedItem?.parent ? resolvedItem.parent === sheet.actor : false);
+  const isOwned = Boolean(
+    resolvedItem?.parent ? resolvedItem.parent === sheet.actor : itemId && sheet.actor.items.get(itemId),
+  );
   const sourceContainer =
     isOwned && resolvedItem.system?.containerId ? sheet.actor.items.get(resolvedItem.system.containerId) : null;
 
@@ -154,10 +174,11 @@ export const onDropItem = async (sheet, event, item) => {
   const group = event?.target?.closest?.("[data-ability-group]")?.dataset.abilityGroup;
   if (group && resolvedItem.type === "ability") {
     const scope = game.system.id;
-    if (!isOwned && group !== NO_GROUP)
-      foundry.utils.setProperty(itemData, `flags.${scope}.grantedBy`, grantFor(group));
-    const owner = isOwned && abilityOwner(groupedAbility(resolvedItem, scope), groupOwners(sheet.actor));
-    if (isOwned && group !== groupKey(owner)) return resolvedItem.setFlag(scope, "grantedBy", grantFor(group));
+    if (!isOwned) tagDroppedAbility(itemData, resolvedItem, group);
+    else {
+      const owner = abilityOwner(groupedAbility(resolvedItem, scope), groupOwners(sheet.actor));
+      if (group !== groupKey(owner)) return resolvedItem.setFlag(scope, "groupOverride", grantFor(group));
+    }
   }
 
   // Dragging owned item/container onto itself

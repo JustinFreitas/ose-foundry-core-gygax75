@@ -7,13 +7,14 @@
  */
 import type { EditorView } from "prosemirror-view";
 import type OseActor from "../actor/entity";
+import { type ExplorationSkill, OSE } from "../config";
 import skipRollDialogCheck from "../helpers-behaviour";
 import Dice from "../helpers-dice";
 
 // biome-ignore lint/suspicious/noExplicitAny: the JS dice helper's options are inferred too narrowly
 const OseDice = Dice as any;
 
-type Kind = "chance" | "save" | "ability";
+type Kind = "chance" | "save" | "ability" | "skill";
 
 export interface RollLink {
   label: string;
@@ -33,36 +34,47 @@ const SAVE_ALIASES: Record<string, string> = {
 };
 const SAVES = ["death", "wand", "paralysis", "breath", "spell", ...Object.keys(SAVE_ALIASES)];
 const ABILITIES = ["str", "int", "wis", "dex", "con", "cha"];
+const SKILLS = Object.keys(OSE.exploration_skills);
 
 const LINK = new RegExp(
-  `\\[([^\\]]+)\\]\\((chance:\\d+(?:/\\d+)?|save:(?:${SAVES.join("|")})|ability:(?:${ABILITIES.join("|")}))\\)`,
+  `\\[([^\\]]+)\\]\\((chance:\\d+(?:/\\d+)?|save:(?:${SAVES.join("|")})|ability:(?:${ABILITIES.join("|")})|skill:(?:${SKILLS.join("|")}))\\)`,
   "g",
 );
 
-const read = (label: string, ref: string): RollLink => {
+const read = (label: string, ref: string): RollLink | null => {
   const [kind, rest = ""] = ref.split(":") as [Kind, string];
   const [key = "", die] = rest.split("/");
-  return { label, kind, key: SAVE_ALIASES[key] ?? key, die: Number(die ?? 6) };
+  const value = Number(die ?? 6);
+  if (kind === "chance" && !(value >= 2 && Number(key) >= 1 && Number(key) <= value)) return null;
+  return { label, kind, key: SAVE_ALIASES[key] ?? key, die: value };
 };
 
 /** The roll links in a piece of text. */
-export const parseRollLinks = (text: string) => [...text.matchAll(LINK)].map((m) => read(m[1] ?? "", m[2] ?? ""));
+export const parseRollLinks = (text: string): RollLink[] =>
+  [...text.matchAll(LINK)].map((m) => read(m[1] ?? "", m[2] ?? "")).filter((link): link is RollLink => link !== null);
 
 /** The text of a roll link; square brackets can't appear in its label. */
 export const rollLink = (kind: Kind, key: string, label: string) =>
   `[${label.replace(/[[\]]/g, "").trim()}](${kind}:${key})`;
 
-/** A target-in-die chance link, labelled "2-in-6" unless given a label. */
+/** A target-in-die chance link, labelled from OSE.roll.chanceLabel unless given a label. */
 export const chanceLink = (target: number, die: number, label = "") =>
-  rollLink("chance", die === 6 ? `${target}` : `${target}/${die}`, label || `${target}-in-${die}`);
+  rollLink(
+    "chance",
+    die === 6 ? `${target}` : `${target}/${die}`,
+    label || game.i18n.format("OSE.roll.chanceLabel", { target: String(target), die: String(die) }),
+  );
 
 const enrich = (match: RegExpMatchArray) => {
-  const { label, kind, key, die } = read(match[1] ?? "", match[2] ?? "");
+  const link = read(match[1] ?? "", match[2] ?? "");
+  if (!link) return null;
+  const { label, kind, key, die } = link;
   const a = document.createElement("a");
   // content-link for automatic styling.
   a.classList.add("content-link", "ose-roll-link");
   Object.assign(a.dataset, { kind, key, die: String(die) });
-  a.innerHTML = `<i class="fa-solid fa-dice-${kind === "chance" ? "d6" : "d20"}" inert></i>`;
+  const icon = kind === "chance" ? `fa-dice-d${[4, 6, 8, 10, 12, 20].includes(die) ? die : 6}` : "fa-dice-d20";
+  a.innerHTML = `<i class="fa-solid ${icon}" inert></i>`;
   a.append(label);
   return a;
 };
@@ -79,6 +91,12 @@ const rollChance = (target: number, die: number, label: string, event: MouseEven
   });
 };
 
+/** Actors that can roll a link's kind. Ability and exploration-skill checks only roll for characters. */
+export const actorsForLink = (kind: string | undefined, actors: OseActor[]): OseActor[] =>
+  actors.filter(
+    (actor) => (kind !== "ability" && kind !== "skill") || (actor as { type?: string }).type === "character",
+  );
+
 const onClick = (event: MouseEvent) => {
   const link = (event.target as HTMLElement | null)?.closest<HTMLElement>("a.ose-roll-link");
   if (!link) return;
@@ -90,13 +108,19 @@ const onClick = (event: MouseEvent) => {
   }
   // The selected tokens, or the user's own character.
   const tokens = canvas?.tokens?.controlled.map((t) => t.actor) ?? [];
-  const actors = (tokens.length ? tokens : [game.user?.character]).filter(Boolean) as OseActor[];
-  if (!actors.length) {
+  const selected = (tokens.length ? tokens : [game.user?.character]).filter(Boolean) as OseActor[];
+  if (!selected.length) {
     ui.notifications?.warn("OSE.error.noTokenControlled", { localize: true });
+    return;
+  }
+  const actors = actorsForLink(kind, selected);
+  if (!actors.length) {
+    ui.notifications?.warn("OSE.error.noActorForRoll", { localize: true });
     return;
   }
   for (const actor of actors) {
     if (kind === "save") actor.rollSave(key, { event });
+    else if (kind === "skill") actor.rollExploration(key as ExplorationSkill, { event });
     else actor.rollCheck(key, { event });
   }
 };
@@ -129,8 +153,8 @@ const promptChance = async (view: EditorView) => {
     rejectClose: false,
   }).catch(() => null);
   if (!result) return;
-  const target = Math.max(1, Number.parseInt(String(result.target), 10) || 1);
   const die = Math.max(2, Number.parseInt(String(result.die), 10) || 6);
+  const target = Math.min(die, Math.max(1, Number.parseInt(String(result.target), 10) || 1));
   insert(view, (label) => chanceLink(target, die, label));
 };
 
@@ -180,13 +204,18 @@ const addEditorMenu = (menu: Menu, config: DropDowns) => {
       {
         action: "ose-saves",
         title: loc("OSE.category.saves"),
-        children: links("save", CONFIG.OSE.saves_long, (save) => game.i18n.format("OSE.roll.save", { save })),
+        children: links("save", OSE.saves_long, (save) => game.i18n.format("OSE.roll.save", { save })),
       },
       {
         action: "ose-checks",
         title: loc("OSE.editor.Checks"),
-        children: links("ability", CONFIG.OSE.scores, (attribute) =>
-          game.i18n.format("OSE.roll.attribute", { attribute }),
+        children: links("ability", OSE.scores, (attribute) => game.i18n.format("OSE.roll.attribute", { attribute })),
+      },
+      {
+        action: "ose-skills",
+        title: loc("OSE.editor.Skills"),
+        children: links("skill", OSE.exploration_skills, (exploration) =>
+          game.i18n.format("OSE.roll.exploration", { exploration }),
         ),
       },
     ],

@@ -93,6 +93,12 @@ export default class OseDataModelMonster extends foundry.abstract.TypeDataModel 
     }
 
     this.spells = new OseDataModelCharacterSpells(this.spells, this.#spellList);
+    if (this.config && this.details && this.movement) {
+      this.config.movementDetailsAuto = !this.details.movement;
+      if (this.config.movementDetailsAuto) {
+        this.details.movement = `${this.movement.base}′ (${Math.floor(this.movement.encounter)}′)`;
+      }
+    }
     const source = this.parent?._source?.system ?? {};
     if (this.ac && this.aac) {
       if (this.ac.value !== source.ac?.value) this.aac.value = 19 - this.ac.value;

@@ -191,6 +191,14 @@ const registerSettings = () => {
     config: true,
     requiresReload: true,
   });
+  game.settings.register(game.system.id, "rerollLowHitDice", {
+    name: "OSE.Setting.RerollLowHitDice",
+    hint: "OSE.Setting.RerollLowHitDiceHint",
+    default: false,
+    scope: "world",
+    type: Boolean,
+    config: true,
+  });
   game.settings.register(game.system.id, "groupAbilities", {
     name: "OSE.Setting.GroupAbilities",
     hint: "OSE.Setting.GroupAbilitiesHint",
@@ -264,6 +272,7 @@ declare global {
       "ose.hasPromptedDefaultOSETokenRing": boolean;
       "ose.multipleClasses": boolean;
       "ose.advancedHitDice": boolean;
+      "ose.rerollLowHitDice": boolean;
       "ose.groupAbilities": boolean;
       "ose.welcomeShown": boolean;
       "ose.promptAddClassAbilities": boolean;

@@ -42,7 +42,14 @@ export default class OseDataModelCharacterEncumbranceComplete
             : (quantity?.value ?? 0) * (weight ?? 0));
         return acc + itemWeight;
       }
-      if (["weapon", "armor", "container"].includes(type)) return acc + (weight ?? 0);
+      if (["weapon", "armor", "container"].includes(type)) {
+        const cumWeight = (item.system as { cumulativeWeight?: number }).cumulativeWeight;
+        if (typeof cumWeight === "number") return acc + cumWeight;
+        const qty = type === "weapon" ? (quantity?.value ?? 1) : quantity?.value || 1;
+        const itemWeight =
+          quantity?.max && quantity.max > 0 ? ((weight ?? 0) / quantity.max) * qty : (weight ?? 0) * qty;
+        return acc + itemWeight;
+      }
       return acc;
     }, 0);
   }

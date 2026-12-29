@@ -54,7 +54,15 @@ export default class OseDataModelCharacterEncumbranceDetailed
               ? ((weight ?? 0) / quantity.max) * (quantity?.value ?? 0)
               : (quantity?.value ?? 0) * (weight ?? 0));
         }
-        if (["weapon", "armor", "container"].includes(type)) value += weight ?? 0;
+        if (["weapon", "armor", "container"].includes(type)) {
+          const cumWeight = (item.system as { cumulativeWeight?: number }).cumulativeWeight;
+          if (typeof cumWeight === "number") {
+            value += cumWeight;
+          } else {
+            const qty = type === "weapon" ? (quantity?.value ?? 1) : quantity?.value || 1;
+            value += quantity?.max && quantity.max > 0 ? ((weight ?? 0) / quantity.max) * qty : (weight ?? 0) * qty;
+          }
+        }
 
         return value;
       }, 0) + (this.#hasAdventuringGear ? OseDataModelCharacterEncumbranceDetailed.gearWeight : 0);

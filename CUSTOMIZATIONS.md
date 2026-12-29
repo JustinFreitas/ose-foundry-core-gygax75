@@ -59,6 +59,33 @@ Whenever upstream changes are merged or new features are introduced, consult thi
 | `GYGAX-036` | `🟢 Active` | Monsters & Mounts | Silver/Magic Gating, Damage Mitigation, MR % & Mount Load | `src/module/actor/entity.js`, `src/module/actor/data-model-monster.js`, `src/module/helpers-chat.ts` |
 | `GYGAX-037` | `🟢 Active` | Manifests | Intentional Omission of `relationships.recommends` | `system.json` |
 | `GYGAX-038` | `🟢 Active` | Manifests | Removal of Deprecated `template.json` | Removed `template.json`; `.github/workflows/{release,pre-release}.yml` |
+| `BUGFIX-001` | `🟢 Active` | Bugfix (Upstream PR) | Party XP `0%` Share & Dead Actor Exclusion | `src/module/party/party-xp.js` |
+| `BUGFIX-002` | `🟢 Active` | Bugfix (Upstream PR) | Stacked `weapon`/`armor`/`container` Encumbrance Scaling | `src/module/actor/data-model-classes/data-model-character-encumbrance-{complete,detailed}.ts` |
+| `BUGFIX-003` | `🟢 Active` | Bugfix (Upstream PR) | Elf & Halfling Dual Prime Requisite Thresholds | `src/module/classes/classic-to-item.ts` |
+| `OSE2026-001` | `🟢 Active` | OSE 2026 (Retire on Upstream) | Hovering at Death's Door (`ose.deathsDoor`, `0..-3..-10 HP`) | `src/module/settings.ts`, `src/module/actor/entity.js`, `src/module/combat/combatant.ts`, `src/lang/en.json` |
+| `OSE2026-002` | `🟢 Active` | OSE 2026 (Retire on Upstream) | Attack-Dialog Tactical Toggles (`+1` TWF / `+2` Retreat-Behind / `-4` Blinded) | `src/templates/chat/roll-dialog.html`, `src/module/actor/entity.js`, `src/module/helpers-dice.js`, `src/lang/en.json` |
+
+---
+
+## Upstream Divergence & Maintenance Ledger
+
+To keep future merges from `NecroticGnome/ose-foundry-core` low-friction, fork changes are classified into three maintenance buckets:
+
+### 1. Upstream-PR Bugfixes (`BUGFIX-*` — retire once fixed upstream)
+| ID | Summary | Touchpoints | Upstream Disposition |
+| :--- | :--- | :--- | :--- |
+| `BUGFIX-001` | Party XP divides `totalXP` only across surviving members with `xp.share > 0` (guards zero divisor), preventing `0%`-share Mules/Mounts and dead actors from diluting PC/retainer XP shares. | `src/module/party/party-xp.js` | Submit PR upstream; drop once merged. |
+| `BUGFIX-002` | Scales `weapon`, `armor`, and `container` encumbrance by `quantity.value` (matching `type === "item"`) in Complete and Detailed encumbrance models. | `src/module/actor/data-model-classes/data-model-character-encumbrance-{complete,detailed}.ts` | Submit PR upstream; drop once merged. |
+| `BUGFIX-003` | Fixes `Elf` dual prime requisite (`+10%`: `INT ≥ 16` & `STR ≥ 13`) and `Halfling` dual prime requisite (`+5%`: either `DEX ≥ 13` or `STR ≥ 13`; `+10%`: both `≥ 13`). | `src/module/classes/classic-to-item.ts` | Submit PR upstream; drop once merged. |
+
+### 2. OSE 2026 Bridge Features (`OSE2026-*` — retire once upstream ships OSE 2026)
+| ID | Summary | Touchpoints | Upstream Disposition |
+| :--- | :--- | :--- | :--- |
+| `OSE2026-001` | Adds world setting `ose.deathsDoor` (boolean, default `true`): characters clamp HP to `[-10, max]` (monsters remain `[0, max]`), damage chat cards append Hovering (`0..-3`) / Dying (`-4..-9`) / Dead (`≤ -10`) status notes, and `isDefeated` triggers at `≤ -10 HP` for PCs. | `src/module/settings.ts`, `src/module/actor/entity.js`, `src/module/combat/combatant.ts`, `src/lang/en.json` | Retire/adapt when upstream implements `PB p.224` Death's Door. |
+| `OSE2026-002` | Exposes optional attack-dialog checkboxes for **Two-Weapon Fighting (`+1` melee)** (`options.twoWeapons`), **Target Retreating / Attacking from Behind (`+2`)** (`options.defenderRetreating`), and **Attacker Blinded (`-4`)** (`options.attackerBlinded`), wired cleanly into `rollAttack()`. | `src/templates/chat/roll-dialog.html`, `src/module/actor/entity.js`, `src/module/helpers-dice.js`, `src/lang/en.json` | Retire/adapt when upstream ships `PB p.238/240` combat modifiers. |
+
+### 3. Permanent Gygax '75 Campaign Rules (`GYGAX-*` — maintain indefinitely)
+* All active `GYGAX-*` entries below represent intentional Gygax '75 house rules, UI styling, or world compatibility layers (including `GYGAX-004` PC/Friendly initiative tie-break priority ahead of `GROUPS` color index in `src/module/combat/combat.ts`, `GYGAX-008` wiring upstream `rerollLowHitDice` — defaulted `true` — into `selectSingleOrAllHitDiceRoll` in `src/module/actor/entity.js` for the L1 HP floor of `3`, and `GYGAX-023` intentionally keeping the `penetrating` tag **display-only** to prevent double-counting with `system.bonus = 2`).
 
 ---
 
@@ -111,7 +138,7 @@ Whenever upstream changes are merged or new features are introduced, consult thi
 * **Category**: Character Creation
 * **Files**: [`src/module/dialog/character-creation.js`](src/module/dialog/character-creation.js), [`src/templates/actors/partials/character-header.html`](src/templates/actors/partials/character-header.html)
 * **Origin**: Pre-v3 (`2.3.0-gygax75`), ported in `e373913`
-* **Description**: Provides automated 3d6 in order, 4d6 drop lowest, and standard array generation with automatic detection of "hopeless" / sub-par characters (highest score $\le 8$ or net negative modifiers) offering instant GM-approved rerolls.
+* **Description**: Provides automated `3d6` in-order stat generation with automatic detection of sub-par characters (**total ≤ 55** or **two or more scores ≤ 8**) offering instant rerolls. *(Note: `4d6` drop lowest and standard array were never implemented — doc drift corrected in `3.7.0-gygax75.3`.)*
 * **Upstream Merge Guard**: Verify header actions on character sheet.
 
 #### `GYGAX-007`: GP (Bank) Ledger & Shopping Cart Flow
@@ -243,7 +270,8 @@ Whenever upstream changes are merged or new features are introduced, consult thi
 * **Category**: Equipment & Tags
 * **Files**: [`src/module/config.ts`](src/module/config.ts), [`src/lang/en.json`](src/lang/en.json), [`assets/penetrating.png`](assets/penetrating.png), [`assets/reach.png`](assets/reach.png)
 * **Origin**: Commits `b898fa8`, `76764c06`
-* **Description**: Restores weapon tags `penetrating` (heavy crossbows, armor piercing) and `reach` (polearms, spears) with their custom icons and localization keys.
+* **Description**: Restores weapon tags `penetrating` (crossbows, armor piercing) and `reach` (polearms, spears) with their custom icons and localization keys.
+* **Intentionally Display-Only**: `penetrating` does **not** automatically add `+2` attack / `+2` damage in code so existing crossbows with `system.bonus = 2` are never double-counted.
 
 #### `GYGAX-024`: Gygax '75 Custom Classes & Migration Indexer
 * **Status**: `🟢 Active` (Enhanced in `v3.1.0-beta.2-gygax75.6` & `v3.2.0-gygax75`)
@@ -435,3 +463,48 @@ Whenever upstream changes are merged or new features are introduced, consult thi
 ## Release Log: `3.4.0-gygax75.2`
 * **Manifest & Foundry V14 Deprecation Cleanup (`GYGAX-038`)**:
   - Removed deprecated `template.json` from the repository and release packaging workflows (`.github/workflows/release.yml`, `.github/workflows/pre-release.yml`), silencing Foundry V14's V16 deprecation warning while all Actor/Item types remain registered via `system.json` `documentTypes` and `TypeDataModel` schemas.
+
+---
+
+## Release Log: `3.4.0-gygax75.3`
+* **Actor Roll Data Fix (`4e3b89a`)**: Avoided calling a private method in `OseActor.getRollData` during `super()`.
+
+---
+
+## Release Log: `3.5.0-gygax75.1`
+* **Upstream Synchronization (`v3.5.0` — PRs #215, #216)**:
+  - Merged upstream `v3.5.0` (`2a1cc8c`): added the **Advanced Hit Dice** optional setting (`advancedHitDice`) and prevented view-mode edits on class/race items from resetting ability levels.
+
+---
+
+## Release Log: `3.6.0-gygax75.1`
+* **Upstream Synchronization (`v3.6.0` — PRs #219–#252)**:
+  - Merged upstream `v3.6.0` (`31a6687`) plus post-release fixes: Quick-Start adventure & welcome screen, heading anchors, granted weapons add/remove, clearing character titles, per-class max spell level (`#236`), explicit bonus on ability checks (`#234`), invalid roll formula safety (`#237`), roll dialog details line (`#249`), and journal roll-link fixes.
+
+---
+
+## Release Log: `3.7.0-gygax75.1`
+* **Upstream Synchronization (`v3.7.0` — PRs #248–#276)**:
+  - Merged upstream `v3.7.0` (`7e27397`): exploration-skill journal roll links (`#255`), programmatic save roll options (`#256`), grant provenance preservation (`#257`), loyalty click-event forwarding (`#248`), pool-less caster level handling (`#254`), placeholder monster art (`#271`), `@ose-foundry-core/types` `0.0.4`, and Node 24 CI workflows.
+
+---
+
+## Release Log: `3.7.0-gygax75.2`
+* **Upstream Synchronization (`upstream/main` through `50d0f37` — PRs #282–#285)**:
+  - Merged `50d0f37` (`feat(hp): optional rule to re-roll 1s and 2s on 1st level hit points`, `rerollLowHitDice`), blank monster movement derivation from MV (`#283`), sheet event refactoring (`#282`), and workflow token permission hardening (`#284`).
+
+---
+
+## Release Log: `3.7.0-gygax75.3`
+* **Bugfixes (`BUGFIX-001`–`003`)**:
+  - **`BUGFIX-001`**: Party XP excludes `xp.share = 0` Mules/Mounts and dead actors from divisor (`src/module/party/party-xp.js`).
+  - **`BUGFIX-002`**: Stacked `weapon`/`armor`/`container` encumbrance scales by `quantity.value` in Complete and Detailed encumbrance models.
+  - **`BUGFIX-003`**: Corrected `Elf` (`INT ≥ 16` & `STR ≥ 13` for `+10%`) and `Halfling` (`DEX ≥ 13` or `STR ≥ 13` for `+5%`, both for `+10%`) dual prime requisite thresholds in `classic-to-item.ts`.
+* **OSE 2026 Adoption (`OSE2026-001`–`002`)**:
+  - **`OSE2026-001`**: Hovering at Death's Door world setting (`ose.deathsDoor`, default `true`) — PC HP clamps to `[-10, max]` with Hovering/Dying/Dead chat status notes and `isDefeated` at `≤ -10 HP` (monsters remain `0 HP`).
+  - **`OSE2026-002`**: Attack-dialog checkboxes for Two-Weapon Fighting (`+1` melee), Target Retreating / Attacking from Behind (`+2`), and Attacker Blinded (`-4`).
+* **Permanent Gygax '75 Fixes (`GYGAX-004`, `GYGAX-006`, `GYGAX-008`, `GYGAX-023`)**:
+  - **`GYGAX-004`**: Fixed PC/Friendly initiative tie-break priority to evaluate before `GROUPS` color index in `src/module/combat/combat.ts`.
+  - **`GYGAX-008`**: Defaulted `rerollLowHitDice` to `true` and wired it into `selectSingleOrAllHitDiceRoll` for L1 HP floor of `3`.
+  - **`GYGAX-023`**: Kept `penetrating` tag display-only to prevent double-counting with `system.bonus = 2`.
+  - **`GYGAX-006`**: Corrected stale doc drift (actual implementation is `3d6` in order, sub-par `total ≤ 55` or `2+` scores `≤ 8`).

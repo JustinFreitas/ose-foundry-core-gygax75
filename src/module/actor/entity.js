@@ -1017,6 +1017,8 @@ export default class OseActor extends Actor {
     const dieSize = parts[2];
     const flatSign = parts[3] === "-" ? -1 : 1;
     const flatBonus = parts[4] ? Number.parseInt(parts[4], 10) * flatSign : 0;
+    const rerollLow = level === 1 && rerollLowHdOn();
+    const formatHd = (numDice) => (rerollLow ? rerollLowHd(`${numDice}d${dieSize}`) : `${numDice}d${dieSize}`);
 
     let rollParts;
     // B/X & BECMI Name-Level progression (e.g. "9d8+2" at Level 10+, or custom class past baseDice):
@@ -1028,14 +1030,14 @@ export default class OseActor extends Actor {
           rollParts = [flatPerLevel >= 0 ? `${flatPerLevel}` : `max(${flatPerLevel}, 1)`];
         } else {
           const conBonus = actorData.scores.con.mod;
-          rollParts = [`max(1d${dieSize} + ${conBonus}, 1)`];
+          rollParts = [`max(${formatHd(1)} + ${conBonus}, 1)`];
         }
       } else {
         const conTotal = actorData.scores.con.mod * baseDice;
         rollParts = [
           flatBonus > 0
-            ? `max(${baseDice}d${dieSize} + ${conTotal}, ${baseDice}) + ${flatBonus}`
-            : `max(${baseDice}d${dieSize} + ${conTotal} - ${Math.abs(flatBonus)}, ${baseDice})`,
+            ? `max(${formatHd(baseDice)} + ${conTotal}, ${baseDice}) + ${flatBonus}`
+            : `max(${formatHd(baseDice)} + ${conTotal} - ${Math.abs(flatBonus)}, ${baseDice})`,
         ];
       }
     } else if (flatBonus !== 0) {
@@ -1044,11 +1046,11 @@ export default class OseActor extends Actor {
       const conBonus = actorData.scores.con.mod * numDice;
       const appliedFlat = single && baseDice > 1 ? (flatBonus % baseDice === 0 ? flatBonus / baseDice : 0) : flatBonus;
       if (appliedFlat > 0) {
-        rollParts = [`max(${numDice}d${dieSize} + ${conBonus}, ${numDice}) + ${appliedFlat}`];
+        rollParts = [`max(${formatHd(numDice)} + ${conBonus}, ${numDice}) + ${appliedFlat}`];
       } else if (appliedFlat < 0) {
-        rollParts = [`max(${numDice}d${dieSize} + ${conBonus} - ${Math.abs(appliedFlat)}, ${numDice})`];
+        rollParts = [`max(${formatHd(numDice)} + ${conBonus} - ${Math.abs(appliedFlat)}, ${numDice})`];
       } else {
-        rollParts = [`max(${numDice}d${dieSize} + ${conBonus}, ${numDice})`];
+        rollParts = [`max(${formatHd(numDice)} + ${conBonus}, ${numDice})`];
       }
     } else {
       // Standard progression (Levels 1-9):
@@ -1058,7 +1060,7 @@ export default class OseActor extends Actor {
 
       // A character always gains at least 1 hit point per Hit Die,
       // regardless of CON modifier (so the floor is the number of dice rolled).
-      rollParts = [`max(${numDice}d${dieSize} + ${conBonus}, ${numDice})`];
+      rollParts = [`max(${formatHd(numDice)} + ${conBonus}, ${numDice})`];
     }
 
     const data = {
@@ -1402,8 +1404,9 @@ export default class OseActor extends Actor {
       }
     }
 
-    // Tactical combat modifiers (Retreat / Custom)
+    // Tactical combat modifiers (Retreat / Blinded / Custom)
     if (options.defenderRetreating) attackMods.push(2);
+    if (options.attackerBlinded) attackMods.push(-4);
     if (options.customBonus) attackMods.push(options.customBonus);
 
     // Add weapon bonus to attack roll only (already added to dmgParts)
@@ -1425,6 +1428,9 @@ export default class OseActor extends Actor {
         dmg: dmgParts,
         save: attData.roll?.save,
         target,
+        twoWeapons: options.type === "melee" && Boolean(options.twoWeapons),
+        defenderRetreating: Boolean(options.defenderRetreating),
+        attackerBlinded: Boolean(options.attackerBlinded),
       },
     };
     // Roll and return
@@ -1523,10 +1529,36 @@ export default class OseActor extends Actor {
     }
 
     const { value, max } = this.system.hp;
+    const deathsDoorOn =
+      this.type === "character" && Boolean(game.settings?.get?.(game.system?.id ?? "ose", "deathsDoor"));
+    const minHp = deathsDoorOn ? -10 : 0;
+    const newHp = Math.clamp(value - damage, minHp, max);
 
     // Update the Actor
-    return this.update({
-      "system.hp.value": Math.clamp(value - damage, 0, max),
+    const result = await this.update({
+      "system.hp.value": newHp,
     });
+
+    if (deathsDoorOn && damage > 0 && newHp <= 0) {
+      let msgKey;
+      let fallback;
+      if (newHp <= -10) {
+        msgKey = "OSE.messages.DeathsDoorDead";
+        fallback = `${this.name} has died (${newHp} HP).`;
+      } else if (newHp <= -4) {
+        msgKey = "OSE.messages.DeathsDoorDying";
+        fallback = `${this.name} is dying (${newHp} HP) — unconscious, loses 1 HP/round; dies at -10 HP.`;
+      } else {
+        msgKey = "OSE.messages.DeathsDoorHovering";
+        fallback = `${this.name} is hovering at death's door (${newHp} HP) — unconscious, loses 1 HP/round until bound or healed.`;
+      }
+      const note = game.i18n?.format?.(msgKey, { name: this.name, hp: newHp }) || fallback;
+      await ChatMessage?.create?.({
+        content: `<div class="ose chat-card deaths-door-note"><p>${note}</p></div>`,
+        speaker: ChatMessage.getSpeaker?.({ actor: this }),
+      });
+    }
+
+    return result;
   }
 }

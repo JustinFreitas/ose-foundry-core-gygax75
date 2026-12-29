@@ -16,6 +16,21 @@ export const CLASSIC_PRIME_REQS: Record<ClassicClassName, string[]> = {
   Thief: ["dex"],
 };
 
+export const CLASSIC_PRIME_REQ_OVERRIDES: Partial<Record<ClassicClassName, PrimeReq[]>> = {
+  Elf: [
+    { ability: "int", minScore: 13, percentage: 5, concatLogic: "and" },
+    { ability: "str", minScore: 13, percentage: 5, concatLogic: "and" },
+    { ability: "int", minScore: 16, percentage: 10, concatLogic: "and" },
+    { ability: "str", minScore: 13, percentage: 10, concatLogic: "and" },
+  ],
+  Halfling: [
+    { ability: "dex", minScore: 13, percentage: 5, concatLogic: "or" },
+    { ability: "str", minScore: 13, percentage: 5, concatLogic: "or" },
+    { ability: "dex", minScore: 13, percentage: 10, concatLogic: "and" },
+    { ability: "str", minScore: 13, percentage: 10, concatLogic: "and" },
+  ],
+};
+
 export const GYGAX75_PRIME_REQS: Record<string, PrimeReq[]> = {
   Barbarian: [
     { ability: "con", minScore: 13, percentage: 5, concatLogic: "or" },
@@ -70,9 +85,17 @@ export const classicClassToItemData = (
       (l.spells ?? []).flatMap((n, i) => (n ? [[String(i + 1), n] as [string, number]] : [])),
     ),
   }));
-  const primeReqs = primeReqAbilities.length
-    ? defaultPrimeReqs(primeReqAbilities)
-    : (GYGAX75_PRIME_REQS[cls.name] ?? defaultPrimeReqs(CLASSIC_PRIME_REQS[cls.name as ClassicClassName] ?? []));
+  const defaultClassicAbilities = CLASSIC_PRIME_REQS[cls.name as ClassicClassName];
+  const matchesDefaultClassic =
+    !primeReqAbilities.length ||
+    (!!defaultClassicAbilities &&
+      primeReqAbilities.length === defaultClassicAbilities.length &&
+      primeReqAbilities.every((a, i) => a === defaultClassicAbilities[i]));
+  const primeReqs = matchesDefaultClassic
+    ? (CLASSIC_PRIME_REQ_OVERRIDES[cls.name as ClassicClassName] ??
+      GYGAX75_PRIME_REQS[cls.name] ??
+      defaultPrimeReqs(defaultClassicAbilities ?? []))
+    : defaultPrimeReqs(primeReqAbilities);
   const system: Partial<ClassItemData> = {
     key: toKey(cls.name),
     requirements: Object.fromEntries(Object.entries(cls.requirements).map(([k, v]) => [k, { min: v, max: null }])),

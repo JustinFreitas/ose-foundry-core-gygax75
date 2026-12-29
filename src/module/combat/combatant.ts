@@ -55,7 +55,14 @@ export class OSECombatant extends Combatant {
   override get isDefeated(): boolean {
     if (this.defeated) return true;
 
-    return (this.#actorSystem?.hp?.value ?? 1) <= 0;
+    let deathsDoor = false;
+    try {
+      deathsDoor = Boolean(game?.settings?.get?.(game?.system?.id ?? "ose", "deathsDoor"));
+    } catch {
+      deathsDoor = false;
+    }
+    const threshold = deathsDoor && this.actor?.type === "character" ? -10 : 0;
+    return (this.#actorSystem?.hp?.value ?? 1) <= threshold;
   }
 
   get isFast(): boolean {

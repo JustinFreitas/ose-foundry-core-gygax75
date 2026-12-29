@@ -276,6 +276,17 @@ const OseDice = {
     };
 
     const rollParts = [...parts];
+    const applyCheckboxDelta = (field, modifier, alreadyApplied) => {
+      const el = form?.[field];
+      if (!el || typeof el.checked !== "boolean") return;
+      if (el.checked && !alreadyApplied) rollParts.push(modifier);
+      else if (!el.checked && alreadyApplied) rollParts.push(-modifier);
+    };
+    if (data.roll?.type === "melee") {
+      applyCheckboxDelta("twoWeapons", 1, Boolean(data.roll?.twoWeapons));
+    }
+    applyCheckboxDelta("defenderRetreating", 2, Boolean(data.roll?.defenderRetreating));
+    applyCheckboxDelta("attackerBlinded", -4, Boolean(data.roll?.attackerBlinded));
     // Optionally include a situational bonus
     if (form?.bonus?.value) rollParts.push(form.bonus.value);
 
@@ -438,12 +449,20 @@ const OseDice = {
     let rolled = false;
     const rollParts = [...parts];
     const template = `${OSE.systemPath()}/templates/chat/roll-dialog.html`;
+    const isAttack = ["melee", "missile", "attack"].includes(data.roll?.type);
     const dialogData = {
       formula: rollParts.join(" "),
       data,
       rollMode: data.roll?.blindroll ? "blindroll" : getRollMode(),
       rollModes: getRollModes(),
       ammoOptions,
+      isAttack,
+      isMelee: data.roll?.type === "melee",
+      tactical: {
+        twoWeapons: Boolean(data.roll?.twoWeapons),
+        defenderRetreating: Boolean(data.roll?.defenderRetreating),
+        attackerBlinded: Boolean(data.roll?.attackerBlinded),
+      },
     };
     const rollData = {
       parts: rollParts,

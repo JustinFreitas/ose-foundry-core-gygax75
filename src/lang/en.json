@@ -85,6 +85,9 @@
   "OSE.dialog.TokenRingPrompt.Title": "Replace Dynamic Token Ring?",
   "OSE.dialog.TokenRingPrompt.Content": "Do you wish to use the OSE token ring for Dynamic Token Rings? You can change this later in the Core Game Settings. You must reload for the change to take effect.",
   "OSE.dialog.selectAmmunition": "Select Ammunition",
+  "OSE.dialog.twoWeapons": "Two-Weapon Fighting (+1)",
+  "OSE.dialog.defenderRetreating": "Target Retreating / Attacking from Behind (+2)",
+  "OSE.dialog.attackerBlinded": "Attacker Blinded (-4)",
   "OSE.dialog.subparWarning": "⚠️ Sub-Par Character (Total ≤ 55 or 2+ scores ≤ 8)",
 
   "OSE.Formula": "Formula",
@@ -435,6 +438,9 @@
   "OSE.messages.InflictsDamage": "Inflicts damage!",
   "OSE.messages.applyDamage": "Apply Damage",
   "OSE.messages.applyHealing": "Apply Healing",
+  "OSE.messages.DeathsDoorHovering": "{name} is hovering at death's door ({hp} HP) — unconscious, loses 1 HP/round until bound or healed.",
+  "OSE.messages.DeathsDoorDying": "{name} is dying ({hp} HP) — unconscious, loses 1 HP/round; dies at -10 HP.",
+  "OSE.messages.DeathsDoorDead": "{name} has died ({hp} HP).",
 
   "OSE.colors.green": "Green",
   "OSE.colors.red": "Red",
@@ -510,6 +516,8 @@
   "OSE.Setting.AdvancedHitDiceHint": "The default HD types of classes are based on B/X. Some classes list an optional higher HD type based on AD&D. Using these increases character survivability.",
   "OSE.Setting.RerollLowHitDice": "Re-roll 1s and 2s for Hit Points (Optional Rule)",
   "OSE.Setting.RerollLowHitDiceHint": "When rolling 1st level hit points, a 1 or 2 on the Hit Die is re-rolled, before adding the CON modifier.",
+  "OSE.Setting.DeathsDoor": "Hovering at Death's Door (OSE 2026)",
+  "OSE.Setting.DeathsDoorHint": "Optional OSE 2026 rule: characters reduced to 0 to -3 HP are unconscious (losing 1 HP/round until bound or healed) and die at -10 HP. Monsters are still defeated at 0 HP.",
   "OSE.Setting.MultipleClassesHint": "Using this optional rule, players may choose more than one class when creating a demihuman character. This is known as multi-classing.",
   "OSE.Setting.EffectsTab": "Show Active Effects tab",
   "OSE.Setting.EffectsTabHint": "Adds an Effects tab to every character and monster sheet.",

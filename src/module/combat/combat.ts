@@ -454,25 +454,17 @@ export class OSECombat extends foundry.documents.Combat {
       return ib - ia;
     }
 
-    // If still tied, sort by group name if available
+    // If still tied, fast groups always sort first and slow groups always sort last.
+    // Use an explicit rank so the comparator stays transitive.
     const groupNameA = getCombatantGroupObj(ca)?.name;
     const groupNameB = getCombatantGroupObj(cb)?.name;
     if (groupNameA && groupNameB && groupNameA !== groupNameB) {
-      // Fast groups always sort first, slow groups always sort last.
-      // Use an explicit rank so the comparator stays transitive.
       const groupRank = (name: string) => (name === "fast" ? -1 : name === "slow" ? 1 : 0);
       const rankDiff = groupRank(groupNameA) - groupRank(groupNameB);
       if (rankDiff !== 0) return rankDiff;
-
-      const colorsKeys = Object.keys(OSECombat.GROUPS);
-      const indexA = colorsKeys.indexOf(groupNameA);
-      const indexB = colorsKeys.indexOf(groupNameB);
-
-      const colorDiff = indexA - indexB;
-      if (colorDiff !== 0) return colorDiff;
     }
 
-    // If still tied, sort by disposition
+    // Gygax '75 / B/X tie-breaker: prioritize Friendly / PC ownership BEFORE group color index.
     // Higher values of CONST.TOKEN_DISPOSITIONS are sorted first (e.g. Friendly).
     const dispositionA = ca.disposition ?? CONST.TOKEN_DISPOSITIONS.NEUTRAL;
     const dispositionB = cb.disposition ?? CONST.TOKEN_DISPOSITIONS.NEUTRAL;
@@ -481,7 +473,6 @@ export class OSECombat extends foundry.documents.Combat {
       return dispositionB - dispositionA;
     }
 
-    // If still tied, sort by player ownership and retainer status together
     // Player-owned combatants come before non-player-owned ones
     const ownerA = Boolean(ca.hasPlayerOwner);
     const ownerB = Boolean(cb.hasPlayerOwner);
@@ -500,6 +491,16 @@ export class OSECombat extends foundry.documents.Combat {
       if (isRetainerA !== isRetainerB) {
         return isRetainerA ? -1 : 1;
       }
+    }
+
+    // Remaining tie-breaker: group color order
+    if (groupNameA && groupNameB && groupNameA !== groupNameB) {
+      const colorsKeys = Object.keys(OSECombat.GROUPS);
+      const indexA = colorsKeys.indexOf(groupNameA);
+      const indexB = colorsKeys.indexOf(groupNameB);
+
+      const colorDiff = indexA - indexB;
+      if (colorDiff !== 0) return colorDiff;
     }
 
     if (ca.name && ca.name === cb.name) {

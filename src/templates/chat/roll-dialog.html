@@ -22,6 +22,31 @@
         </select>
     </div>
     {{/if}}
+    {{#if isAttack}}
+    <fieldset class="tactical-modifiers">
+        <legend>{{localize "OSE.Modifiers"}}</legend>
+        {{#if isMelee}}
+        <div class="form-group">
+            <label class="checkbox">
+                <input type="checkbox" name="twoWeapons" {{#if tactical.twoWeapons}}checked{{/if}} />
+                {{localize "OSE.dialog.twoWeapons"}}
+            </label>
+        </div>
+        {{/if}}
+        <div class="form-group">
+            <label class="checkbox">
+                <input type="checkbox" name="defenderRetreating" {{#if tactical.defenderRetreating}}checked{{/if}} />
+                {{localize "OSE.dialog.defenderRetreating"}}
+            </label>
+        </div>
+        <div class="form-group">
+            <label class="checkbox">
+                <input type="checkbox" name="attackerBlinded" {{#if tactical.attackerBlinded}}checked{{/if}} />
+                {{localize "OSE.dialog.attackerBlinded"}}
+            </label>
+        </div>
+    </fieldset>
+    {{/if}}
     <div class="form-group">
         <label>{{localize "OSE.SitMod"}}</label>
         <input type="text" name="bonus" value="" placeholder="{{localize 'OSE.RollExample'}}" />

@@ -59,9 +59,14 @@ export default class OsePartyXP extends HandlebarsApplicationMixin(ApplicationV2
     const totalXP = Number.parseFloat(totalInput?.value ?? "0");
     if (!Number.isFinite(totalXP) || currentParty.length === 0) return;
 
-    const baseXpShare = totalXP / currentParty.length;
+    const eligibleActors = currentParty.filter(
+      (a) => (a.system?.details?.xp?.share ?? 0) > 0 && (a.system?.hp?.value ?? 0) > 0,
+    );
+    const baseXpShare = eligibleActors.length > 0 ? totalXP / eligibleActors.length : 0;
     for (const actor of currentParty) {
-      const xpShare = Math.floor((actor.system.details.xp.share / 100) * baseXpShare);
+      const sharePct = actor.system?.details?.xp?.share ?? 0;
+      const isEligible = sharePct > 0 && (actor.system?.hp?.value ?? 0) > 0;
+      const xpShare = isEligible ? Math.floor((sharePct / 100) * baseXpShare) : 0;
       const input = this.element.querySelector(`li[data-actor-id='${actor.id}'] input`);
       if (input) input.value = xpShare;
     }

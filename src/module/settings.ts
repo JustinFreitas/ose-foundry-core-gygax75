@@ -194,7 +194,15 @@ const registerSettings = () => {
   game.settings.register(game.system.id, "rerollLowHitDice", {
     name: "OSE.Setting.RerollLowHitDice",
     hint: "OSE.Setting.RerollLowHitDiceHint",
-    default: false,
+    default: true,
+    scope: "world",
+    type: Boolean,
+    config: true,
+  });
+  game.settings.register(game.system.id, "deathsDoor", {
+    name: "OSE.Setting.DeathsDoor",
+    hint: "OSE.Setting.DeathsDoorHint",
+    default: true,
     scope: "world",
     type: Boolean,
     config: true,
@@ -273,6 +281,7 @@ declare global {
       "ose.multipleClasses": boolean;
       "ose.advancedHitDice": boolean;
       "ose.rerollLowHitDice": boolean;
+      "ose.deathsDoor": boolean;
       "ose.groupAbilities": boolean;
       "ose.welcomeShown": boolean;
       "ose.promptAddClassAbilities": boolean;

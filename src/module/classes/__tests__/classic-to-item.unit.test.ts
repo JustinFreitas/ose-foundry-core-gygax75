@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CLASSIC_FANTASY_CLASSES } from "../classic-fantasy-classes";
 import { CLASSIC_PRIME_REQS, classicClassToItemData } from "../classic-to-item";
+import { primeReqBonus } from "../progression";
 
 describe("classicClassToItemData", () => {
   const fighter = classicClassToItemData(CLASSIC_FANTASY_CLASSES.Fighter, CLASSIC_PRIME_REQS.Fighter);
@@ -65,5 +66,30 @@ describe("classicClassToItemData", () => {
     expect(skills?.columns[0]).toEqual({ key: "cs", name: "OSE.classes.skills.csName" });
     expect(skills?.columns[0]?.name).toBe("OSE.classes.skills.csName");
     expect(fighter.system.tables).toEqual([]);
+  });
+  it("applies exact Elf dual prime requisite XP bonuses (BUGFIX-003)", () => {
+    const elfWithDefault = classicClassToItemData(CLASSIC_FANTASY_CLASSES.Elf, CLASSIC_PRIME_REQS.Elf);
+    const elfOmitted = classicClassToItemData(CLASSIC_FANTASY_CLASSES.Elf);
+    for (const elf of [elfWithDefault, elfOmitted]) {
+      const reqs = elf.system.primeReqs ?? [];
+      expect(primeReqBonus(reqs, { int: 16, str: 13 })).toBe(10);
+      expect(primeReqBonus(reqs, { int: 13, str: 16 })).toBe(5);
+      expect(primeReqBonus(reqs, { int: 13, str: 13 })).toBe(5);
+      expect(primeReqBonus(reqs, { int: 13, str: 12 })).toBe(0);
+    }
+    const customElf = classicClassToItemData(CLASSIC_FANTASY_CLASSES.Elf, ["wis"]);
+    expect(primeReqBonus(customElf.system.primeReqs ?? [], { wis: 16 })).toBe(10);
+    expect(primeReqBonus(customElf.system.primeReqs ?? [], { int: 16, str: 13 })).toBe(0);
+  });
+  it("applies exact Halfling dual prime requisite XP bonuses (BUGFIX-003)", () => {
+    const halflingWithDefault = classicClassToItemData(CLASSIC_FANTASY_CLASSES.Halfling, CLASSIC_PRIME_REQS.Halfling);
+    const halflingOmitted = classicClassToItemData(CLASSIC_FANTASY_CLASSES.Halfling);
+    for (const halfling of [halflingWithDefault, halflingOmitted]) {
+      const reqs = halfling.system.primeReqs ?? [];
+      expect(primeReqBonus(reqs, { dex: 13, str: 13 })).toBe(10);
+      expect(primeReqBonus(reqs, { dex: 13, str: 10 })).toBe(5);
+      expect(primeReqBonus(reqs, { dex: 10, str: 13 })).toBe(5);
+      expect(primeReqBonus(reqs, { dex: 12, str: 12 })).toBe(0);
+    }
   });
 });
